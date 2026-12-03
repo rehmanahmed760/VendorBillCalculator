@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#14532d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Vendor Bill Calculator</title>
+<style>
+  :root{
+    --bg:#f6f4ee; --card:#ffffff; --ink:#1c2420; --muted:#66706a; --line:#e3e0d6;
+    --brand:#14532d; --brand-ink:#ffffff; --brand-soft:#e7f0ea;
+    --radius:14px; --shadow:0 1px 2px rgba(0,0,0,.05),0 4px 14px rgba(0,0,0,.05);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#111513; --card:#1a201d; --ink:#e8ece9; --muted:#9aa49e; --line:#2c3430;
+      --brand:#4ade80; --brand-ink:#0b1a10; --brand-soft:#1f2e25; --shadow:none; }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif;-webkit-text-size-adjust:100%}
+  .wrap{max-width:1080px;margin:0 auto;padding:14px 14px calc(28px + env(safe-area-inset-bottom))}
+  header{margin:4px 2px 6px}
+  header h1{font-size:1.25rem;margin:0;letter-spacing:-.01em}
+
+  /* sticky tabs */
+  .tabbar{position:sticky;top:0;z-index:20;background:var(--bg);margin:0 -14px;padding:8px 14px}
+  .tabs{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;box-shadow:var(--shadow)}
+  .tabs button{flex:1 1 auto;border:0;background:transparent;color:var(--ink);padding:10px 12px;border-radius:9px;
+    font:inherit;font-size:.92rem;font-weight:600;cursor:pointer;min-height:44px;white-space:nowrap}
+  .tabs button[aria-selected="true"]{background:var(--brand);color:var(--brand-ink)}
+  @media (max-width:420px){ .tabs button{padding:10px 6px;font-size:.86rem} }
+  @media (max-width:340px){ .tabs button{font-size:.78rem;padding:10px 4px} }
+
+  .grid{display:grid;gap:14px;margin-top:6px;grid-template-columns:minmax(0,1fr)}
+  .grid > *{min-width:0}
+  @media (min-width:860px){ .grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start} }
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+  .card h2{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 12px;font-weight:700}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+  .chip{background:var(--brand-soft);border-radius:999px;padding:4px 10px;font-size:.8rem;font-weight:600}
+  .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:14px}
+  .seg button{flex:1 1 auto;border:0;background:transparent;color:var(--ink);font:inherit;font-size:.86rem;padding:10px 8px;cursor:pointer;min-height:44px;white-space:nowrap}
+  .seg button+button{border-left:1px solid var(--line)}
+  .seg button[aria-pressed="true"]{background:var(--brand-soft);font-weight:700;color:var(--brand)}
+  @media (max-width:420px){ .seg button{font-size:.8rem;padding:10px 5px} }
+  @media (max-width:350px){ .seg button{font-size:.7rem;padding:10px 3px} }
+  label{display:block;font-size:.82rem;color:var(--muted);margin:0 0 5px;font-weight:600}
+  .field{margin-bottom:12px}
+  .field:last-child{margin-bottom:0}
+  .row{display:grid;grid-template-columns:1fr 96px;gap:10px}
+  .row .field{margin-bottom:0}
+  input[type=text]{width:100%;font:inherit;font-size:1.05rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);
+    border-radius:10px;padding:11px 12px;min-height:46px;outline:none}
+  input[type=text]:focus{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand)}
+  input.big{font-size:1.4rem;font-weight:700;font-variant-numeric:tabular-nums}
+  .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .btn{border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:600;font-size:.92rem;
+    padding:10px 14px;border-radius:10px;cursor:pointer;min-height:44px}
+  .btn.primary{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+  .btn.ghost{background:transparent}
+  .btn.tinted{background:var(--brand-soft);color:var(--brand);border-color:var(--tint-line)}
+  :root{--tint-line:#b9d0c1}
+  @media (prefers-color-scheme: dark){ :root{--tint-line:#2f5a3d} }
+  .btn:active{transform:translateY(1px)}
+
+  /* result card: muted until there is a value */
+  .hero{border-radius:12px;padding:14px 16px;margin-bottom:12px;background:var(--brand-soft);color:var(--ink);
+    border:1px solid var(--line);transition:background .2s,color .2s}
+  .hero .lbl{font-size:.8rem;font-weight:600;color:var(--muted)}
+  .hero .val{font-size:2rem;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.15;word-break:break-all;color:var(--muted)}
+  .hero .sub{font-size:.82rem;margin-top:4px}
+  .hero.on{background:var(--brand);border-color:var(--brand)}
+  .hero.on .lbl,.hero.on .val,.hero.on .sub{color:var(--brand-ink)}
+  .hero.on .lbl,.hero.on .sub{opacity:.9}
+  .summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+  .summary div{background:var(--brand-soft);border-radius:10px;padding:8px 10px;min-width:0}
+  .summary span{display:block;font-size:.72rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+  .summary strong{font-variant-numeric:tabular-nums;font-size:.98rem;word-break:break-all}
+  .subhead{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700;margin:12px 0 2px}
+  dl.lines{margin:0}
+  dl.lines div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px dashed var(--line)}
+  dl.lines div:last-child{border-bottom:0}
+  dl.lines dt{color:var(--muted);font-size:.9rem}
+  dl.lines dd{margin:0;font-weight:650;font-variant-numeric:tabular-nums;text-align:right}
+  dl.lines div.strong dt{color:var(--ink);font-weight:700}
+  dl.lines div.strong dd{font-weight:800}
+
+  /* floating action bar on mobile */
+  @media (max-width:859px), (hover:none) and (pointer:coarse){
+    .actions{position:fixed;left:0;right:0;bottom:0;z-index:30;margin:0;padding:10px 14px 10px;
+      padding-bottom:calc(10px + env(safe-area-inset-bottom));
+      background:var(--card);border-top:1px solid var(--line);
+      box-shadow:0 -4px 16px rgba(0,0,0,.10);flex-wrap:nowrap;display:flex}
+    .actions .btn{flex:1}
+    .wrap{padding-bottom:96px;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+    .toast{bottom:84px}
+  }
+  #kbSpacer{height:0}
+  .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);
+    padding:10px 16px;border-radius:999px;font-weight:600;font-size:.9rem;opacity:0;pointer-events:none;transition:opacity .2s;z-index:40}
+  @media (min-width:860px){ .toast{bottom:24px} }
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Vendor Bill Calculator</h1>
+  </header>
+
+  <div class="tabbar">
+    <nav class="tabs" role="tablist" id="tabs">
+      <button role="tab" data-mode="services">Services</button>
+      <button role="tab" data-mode="special">Special Services</button>
+      <button role="tab" data-mode="goods">Goods</button>
+    </nav>
+  </div>
+
+  <div class="grid">
+    <section class="card" id="calcCard">
+      <div class="chips" id="chips"></div>
+
+      <label>Start from</label>
+      <div class="seg" id="basis">
+        <button data-basis="cost">Actual Cost</button>
+        <button data-basis="net">Vendor Payment</button>
+        <button data-basis="invoice">Value Including</button>
+      </div>
+
+      <div class="field">
+        <label for="desc">Description / Item</label>
+        <input id="desc" type="text" autocomplete="off" enterkeyhint="next">
+      </div>
+      <div class="row" id="amountRow">
+        <div class="field">
+          <label for="amount" id="amountLbl">Actual Cost</label>
+          <input id="amount" class="big" type="text" inputmode="decimal" placeholder="0" autocomplete="off" enterkeyhint="next">
+        </div>
+        <div class="field">
+          <label for="qty">Qty</label>
+          <input id="qty" class="big" type="text" inputmode="decimal" value="1" autocomplete="off" enterkeyhint="done">
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="resultCard">
+      <h2>Summary Single Item Calculator</h2>
+      <div id="result"></div>
+      <div class="btns actions" id="actions">
+        <button class="btn tinted" id="copyBtn">Copy</button>
+        <button class="btn ghost" id="clearBtn">Clear</button>
+      </div>
+    </section>
+  </div>
+  <div id="kbSpacer"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  // Rates, factors and labels copied from the Excel workbook (cells B1:B3, column E factors, row 5 headers, row 10 summary labels).
+  var MODES = {
+    services: {name:"Services", taxName:"PST",
+      lbl:{tax:"Tax Value 16%", wht:"Withholding I.T 14%", after:"After PST", sumItem:"Service", sumTax:"PST", sumBill:"Bill"},
+      def:{profit:20, st:16, it:14, factor:1.193887}},
+    special:  {name:"Special Services", taxName:"PST",
+      lbl:{tax:"Tax Value 16%", wht:"Withholding IT 7%", after:"After PST", sumItem:"Service", sumTax:"PST", sumBill:"Bill"},
+      def:{profit:20, st:16, it:7, factor:1.08837611}},
+    goods:    {name:"Goods", taxName:"GST",
+      lbl:{tax:"Tax Value 18%", wht:"Withholding IT 5.5%", after:"After GST", sumItem:"Goods", sumTax:"GST", sumBill:"Invoice Amount",
+           gstw:"GST withhold 20% of 18%", gstr:"remaining GST 80% of 18%"},
+      def:{profit:20, st:18, it:5.5, factor:1.0694042, gstw:20}}
+  };
+  var KEY = "vendorBillCalc.v3";
+  function load(){ try{ return JSON.parse(localStorage.getItem(KEY)) || {}; }catch(e){ return {}; } }
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify({mode:state.mode, basis:state.basis})); }catch(e){} }
+  var saved = load();
+  var state = {
+    mode: MODES[saved.mode] ? saved.mode : "services",
+    basis: {cost:1, net:1, invoice:1}[saved.basis] ? saved.basis : "cost"
+  };
+
+  var $ = function(id){ return document.getElementById(id); };
+  function num(v){
+    v = String(v == null ? "" : v).replace(/[,\s]/g, "");
+    if (v === "" || v === "." || v === "-") return NaN;
+    return Number(v);
+  }
+  function fmt(n){
+    if (n == null || !isFinite(n)) return "—";
+    return n.toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2});
+  }
+  function pct(n){ return (Math.round(n*1000)/1000) + "%"; }
+
+  // ---------- one Excel row ----------
+  // B Actual Cost, C Vendor Profit, D Vendor Payment, E After IT, F After PST/GST, G Rate, H Qty,
+  // I Total Exclusive Value, J Tax Value, K Value Including, L Withholding I.T, M Net Cash Paid to Vendor,
+  // N GST withhold 20% of 18%, O remaining GST 80% of 18% (Goods only)
+  function calc(mode, cfg, basis, amount, qty){
+    var p = cfg.profit/100, s = cfg.st/100, w = cfg.it/100, f = cfg.factor;
+    var B = null, C = null, D, E;
+    if (basis === "cost"){ B = amount; C = B*p; D = B + C; E = D*f; }
+    else if (basis === "net"){ D = amount; E = D*f; }
+    else { E = amount/(1+s); D = E/f; }          // from Value Including (per unit) back to Vendor Payment
+    var F = E*(1+s), G = E, H = qty;
+    var I = G*H, J = I*s, K = I + J, L = K*w, M = K - J - L;
+    var r = {mode:mode, B:B, C:C, D:D, E:E, F:F, G:G, H:H, I:I, J:J, K:K, L:L, M:M};
+    if (mode === "services") r.D8 = D*H;                 // Services cell D8 = D7*H7
+    if (mode === "goods" && C != null) r.C8 = C*H;       // Goods cell C8 = C7*H7
+    if (mode === "goods"){ r.N = J*(cfg.gstw/100); r.O = J - r.N; }
+    return r;
+  }
+
+  // The same list of lines drives both the screen and the copied text.
+  function rowsFor(c){
+    var lb = MODES[c.mode].lbl, out = [];
+    if (c.B != null) out.push(["Actual Cost", c.B]);
+    if (c.C != null) out.push(["Vendor Profit", c.C]);
+    out.push(["Vendor Payment", c.D, "strong"]);
+    if (c.mode !== "special") out.push(["After IT", c.E]);   // column E is hidden on the Special Services sheet
+    out.push([lb.after, c.F]);
+    out.push(["#Bill"]);
+    out.push(["Rate", c.G]);
+    out.push(["Qty", c.H, "", true]);
+    out.push(["Total Exclusive Value", c.I, "strong"]);
+    out.push([lb.tax, c.J]);
+    out.push(["Value Including", c.K, "strong"]);
+    out.push(["#"]);
+    out.push([lb.wht, c.L]);
+    out.push(["Net Cash Paid to Vendor", c.M, "strong"]);
+    if (c.N != null){ out.push([lb.gstw, c.N]); out.push([lb.gstr, c.O]); }
+    if (c.D8 != null || c.C8 != null) out.push(["#"]);
+    if (c.D8 != null) out.push(["Vendor Payment × Qty", c.D8]);
+    if (c.C8 != null) out.push(["Vendor Profit × Qty", c.C8]);
+    return out;
+  }
+
+  var LABEL = {cost:"Actual Cost", net:"Vendor Payment", invoice:"Value Including"};
+
+  function renderMode(){
+    var m = MODES[state.mode], d = m.def;
+    Array.prototype.forEach.call($("tabs").children, function(b){ b.setAttribute("aria-selected", b.dataset.mode === state.mode ? "true" : "false"); });
+    Array.prototype.forEach.call($("basis").children, function(b){ b.setAttribute("aria-pressed", b.dataset.basis === state.basis ? "true" : "false"); });
+    $("amountLbl").textContent = LABEL[state.basis];
+    $("chips").innerHTML = '<span class="chip">Vendor Profit ' + pct(d.profit) + '</span><span class="chip">' + m.taxName + ' ' + pct(d.st) +
+      '</span><span class="chip">Income Tax ' + pct(d.it) + '</span>';
+  }
+
+  var last = null;
+  function renderResult(){
+    var m = MODES[state.mode], lb = m.lbl;
+    var a = num($("amount").value), q = num($("qty").value);
+    if (!isFinite(a) || a <= 0 || !isFinite(q) || q <= 0){
+      last = null;
+      $("result").innerHTML = '<div class="hero"><div class="lbl">' + lb.sumBill + '</div><div class="val">0.00</div></div>';
+      return;
+    }
+    var c = last = calc(state.mode, m.def, state.basis, a, q);
+    var h = '<div class="hero on"><div class="lbl">' + lb.sumBill + '</div><div class="val">' + fmt(c.K) + '</div>' +
+      '<div class="sub">Net Cash Paid to Vendor: <strong>' + fmt(c.M) + '</strong></div></div>';
+    h += '<div class="summary"><div><span>' + lb.sumItem + '</span><strong>' + fmt(c.I) + '</strong></div>' +
+         '<div><span>' + lb.sumTax + '</span><strong>' + fmt(c.J) + '</strong></div>' +
+         '<div><span>' + lb.sumBill + '</span><strong>' + fmt(c.K) + '</strong></div></div><dl class="lines">';
+    rowsFor(c).forEach(function(r){
+      if (r[0].charAt(0) === "#"){ h += '</dl>' + (r[0].length > 1 ? '<div class="subhead">' + r[0].slice(1) + '</div>' : '<div style="height:6px"></div>') + '<dl class="lines">'; return; }
+      h += '<div' + (r[2] ? ' class="' + r[2] + '"' : '') + '><dt>' + r[0] + '</dt><dd>' + (r[3] ? r[1] : fmt(r[1])) + '</dd></div>';
+    });
+    h += '</dl>';
+    $("result").innerHTML = h;
+  }
+
+  // ---------- copy: reader-friendly text ----------
+  function copyText(c){
+    var m = MODES[state.mode], lb = m.lbl, d = m.def, desc = $("desc").value.trim(), t = [];
+    var line = "--------------------------";
+    t.push("VENDOR BILL — " + m.name.toUpperCase());
+    if (desc) t.push("Description / Item: " + desc);
+    t.push("Vendor Profit " + pct(d.profit) + " | " + m.taxName + " " + pct(d.st) + " | Income Tax " + pct(d.it));
+    t.push(line);
+    rowsFor(c).forEach(function(r){
+      if (r[0].charAt(0) === "#"){ t.push(""); if (r[0].length > 1) t.push(r[0].slice(1).toUpperCase()); return; }
+      t.push(r[0] + ": " + (r[3] ? r[1] : fmt(r[1])));
+    });
+    t.push(line);
+    t.push("SUMMARY");
+    t.push(lb.sumItem + ": " + fmt(c.I));
+    t.push(lb.sumTax + ": " + fmt(c.J));
+    t.push(lb.sumBill + ": " + fmt(c.K));
+    t.push("Net Cash Paid to Vendor: " + fmt(c.M));
+    return t.join("\n");
+  }
+  function copy(text){
+    // Inside the Android app, use the phone's clipboard directly
+    try{ if (window.AndroidBridge && window.AndroidBridge.copy(text)){ toast("Copied"); return; } }catch(e){}
+    function fallback(){
+      var ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly","");
+      ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select();
+      var ok = false; try{ ok = document.execCommand("copy"); }catch(e){}
+      document.body.removeChild(ta); toast(ok ? "Copied" : "Couldn't copy on this device");
+    }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function(){ toast("Copied"); }, fallback);
+    else fallback();
+  }
+  var tt;
+  function toast(msg){ var el = $("toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(tt); tt = setTimeout(function(){ el.classList.remove("show"); }, 1600); }
+
+  // ---------- keep focused fields visible above the on-screen keyboard ----------
+  var isMobile = function(){ return window.matchMedia("(max-width:859px), (hover:none) and (pointer:coarse)").matches || ("ontouchstart" in window); };
+  var vv = window.visualViewport, maxVH = vv ? vv.height : window.innerHeight, kbOpen = false;
+  function onViewport(){
+    var h = vv ? vv.height : window.innerHeight;
+    if (h > maxVH) maxVH = h;
+    kbOpen = maxVH - h > 150;
+    var a = document.activeElement;
+    if (a && a.tagName === "INPUT") revealSoon(a, 60);
+  }
+  if (vv) vv.addEventListener("resize", onViewport); else window.addEventListener("resize", onViewport);
+
+  var revealTimer, blurTimer;
+  function reveal(el){
+    var target = el.closest("#amountRow") || el.closest(".field") || el;
+    var tabsH = document.querySelector(".tabbar").getBoundingClientRect().height;
+    var rect = target.getBoundingClientRect(), off = vv ? vv.offsetTop : 0;
+    var viewH = vv ? vv.height : window.innerHeight;
+    if (rect.top - off < tabsH + 8 || rect.bottom - off > viewH - 90 || kbOpen){
+      window.scrollBy({top: rect.top - off - tabsH - 10, behavior: "smooth"});
+    }
+  }
+  function revealSoon(el, ms){ clearTimeout(revealTimer); revealTimer = setTimeout(function(){ reveal(el); }, ms); }
+  document.addEventListener("focusin", function(e){
+    if (e.target.tagName !== "INPUT" || !isMobile()) return;
+    clearTimeout(blurTimer);
+    $("kbSpacer").style.height = "60vh";   // room to scroll the field up
+    revealSoon(e.target, 320);             // after the keyboard has opened
+  });
+  document.addEventListener("focusout", function(){
+    blurTimer = setTimeout(function(){
+      var a = document.activeElement;
+      if (!(a && a.tagName === "INPUT")) $("kbSpacer").style.height = "0";
+    }, 250);
+  });
+  $("desc").addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); $("amount").focus(); } });
+  $("amount").addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); $("qty").focus(); } });
+  $("qty").addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); this.blur(); } });
+
+  // ---------- events ----------
+  $("tabs").addEventListener("click", function(e){
+    var b = e.target.closest("button[data-mode]"); if (!b) return;
+    state.mode = b.dataset.mode; save(); renderMode(); renderResult();
+  });
+  $("basis").addEventListener("click", function(e){
+    var b = e.target.closest("button[data-basis]"); if (!b) return;
+    state.basis = b.dataset.basis; save(); renderMode(); renderResult();
+  });
+  ["amount","qty"].forEach(function(id){ $(id).addEventListener("input", renderResult); });
+  $("copyBtn").addEventListener("click", function(){ if (last) copy(copyText(last)); else toast("Enter an amount first"); });
+  $("clearBtn").addEventListener("click", function(){ $("desc").value = ""; $("amount").value = ""; $("qty").value = "1"; renderResult(); });
+
+  window.__calc = calc; window.__defaults = MODES; window.__copyText = function(){ return last ? copyText(last) : ""; }; // for testing
+  renderMode(); renderResult();
+})();
+</script>
+</body>
+</html>
