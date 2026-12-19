@@ -21,6 +21,11 @@ jobs:
         run: gradle assembleDebug --no-daemon
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/app-debug.apk VendorBillCalculator.apk
+      - name: Check the page inside the APK is identical to assets/index.html
+        run: |
+          unzip -p VendorBillCalculator.apk assets/index.html | sha256sum
+          sha256sum app/src/main/assets/index.html
+          test "$(unzip -p VendorBillCalculator.apk assets/index.html | sha256sum | cut -d' ' -f1)" = "$(sha256sum app/src/main/assets/index.html | cut -d' ' -f1)"
       - uses: actions/upload-artifact@v5
         with:
           name: VendorBillCalculator-apk
@@ -32,6 +37,6 @@ jobs:
         run: |
           TAG="build-${{ github.run_number }}"
           gh release create "$TAG" VendorBillCalculator.apk \
-            --title "Vendor Bill Calculator (build ${{ github.run_number }})" \
+            --title "Vendor Bill Calculator 2.0 (build ${{ github.run_number }})" \
             --notes "Android APK. Download VendorBillCalculator.apk below and open it on your phone to install." \
             --latest
