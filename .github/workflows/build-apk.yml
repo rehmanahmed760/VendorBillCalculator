@@ -18,25 +18,30 @@ jobs:
         with:
           gradle-version: '8.7'
       - name: Build
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleDebug assembleRelease --no-daemon
       - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk VendorBillCalculator.apk
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk VendorBillCalculator.apk
+          cp app/build/outputs/apk/release/app-release-unsigned.apk VendorBillCalculator-release-unsigned.apk
       - name: Check the page inside the APK is identical to assets/index.html
         run: |
           unzip -p VendorBillCalculator.apk assets/index.html | sha256sum
           sha256sum app/src/main/assets/index.html
           test "$(unzip -p VendorBillCalculator.apk assets/index.html | sha256sum | cut -d' ' -f1)" = "$(sha256sum app/src/main/assets/index.html | cut -d' ' -f1)"
+          test "$(unzip -p VendorBillCalculator-release-unsigned.apk assets/index.html | sha256sum | cut -d' ' -f1)" = "$(sha256sum app/src/main/assets/index.html | cut -d' ' -f1)"
       - uses: actions/upload-artifact@v5
         with:
           name: VendorBillCalculator-apk
-          path: VendorBillCalculator.apk
+          path: |
+            VendorBillCalculator.apk
+            VendorBillCalculator-release-unsigned.apk
       - name: Publish the APK as a release
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="build-${{ github.run_number }}"
-          gh release create "$TAG" VendorBillCalculator.apk \
+          gh release create "$TAG" VendorBillCalculator.apk VendorBillCalculator-release-unsigned.apk \
             --title "Vendor Bill Calculator 2.0 (build ${{ github.run_number }})" \
             --notes "Android APK. Download VendorBillCalculator.apk below and open it on your phone to install." \
             --latest
